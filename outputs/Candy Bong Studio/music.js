@@ -170,7 +170,8 @@
   function controls() {
     toggle.disabled = !resumeDevice && !session && (!output.value || busy || Boolean(discovery));
     toggle.textContent = resumeDevice ? "Cancel resume" : session ? "Stop Music Sync" : stick.state === "Connected" ? "Start Music Sync" : "Preview Music Sync";
-    el("musicRefresh").disabled = Boolean(session || discovery || resumeDevice);
+    el("musicRefresh").disabled = el("musicInputs").disabled = Boolean(session || discovery || resumeDevice);
+    output.disabled = Boolean(discovery);
   }
   async function post(route, body, signal) {
     // Windows can need a moment to release the previous capture when switching or reloading.
@@ -182,38 +183,56 @@
   }
   function sourceHint() {
     const hint = el("musicSourceHint");
-    hint.hidden = output.value !== sharedAudio;
-    hint.textContent = "Choose the tab playing music and enable Share tab audio. System audio is available when the browser offers it.";
+    hint.hidden = Boolean(output.value && output.value !== sharedAudio);
+    hint.textContent = output.value === sharedAudio
+      ? "Start opens the browser’s screen-sharing picker. Choose the music tab and enable Share tab audio."
+      : studioAudioApi ? "Choose a playback output or audio input." :
+        "Show audio inputs lists microphones and virtual inputs. For a specific speaker or headset output, use Studio locally on Windows.";
   }
-  async function listOutputs() {
+  async function listOutputs(requestAccess = false) {
     if (discovery || session) return;
-    const browserChoices = browserAudioSources();
-    el("musicRefresh").hidden = !studioAudioApi;
-    if (!studioAudioApi) {
-      const previous = output.value;
-      output.replaceChildren(...browserChoices);
-      if (browserChoices.some(o => o.value === previous)) output.value = previous;
-      status.textContent = output.value ? "" : "Audio capture is unavailable. Open Studio over HTTPS or localhost in a browser with audio capture.";
-      sourceHint();
-      controls();
-      return;
-    }
     discovery = new AbortController();
     const previous = output.value;
+    const media = navigator.mediaDevices;
+    el("musicRefresh").hidden = !studioAudioApi;
+    el("musicInputs").hidden = !(media?.enumerateDevices && media?.getUserMedia && window.AudioContext);
     controls();
-    status.textContent = "Looking for Windows audio outputs…";
+    let inputs = [], devices = [], message = "";
     try {
-      const reply = await post("outputs", {}, AbortSignal.any([discovery.signal, AbortSignal.timeout(8000)]));
-      if (reply.status === 409) throw new Error("Music Sync is open in another tab. Stop it there, then refresh.");
-      if (!reply.ok) throw new Error("Start the Music Sync server, then refresh the outputs.");
-      const devices = await reply.json();
-      output.replaceChildren(...devices.map(d => new Option(d.name + (d.default ? " (default)" : ""), d.id)), ...browserChoices);
-      output.value = [...output.options].find(o => o.value === previous)?.value || devices.find(d => d.default)?.id || output.options[0]?.value || "";
-      status.textContent = devices.length ? "" : "Windows reported no active playback devices.";
+      if (media?.enumerateDevices) {
+        let permissionStream;
+        try {
+          if (requestAccess) {
+            status.textContent = "Allow audio input access to see device names.";
+            permissionStream = await media.getUserMedia({audio:true, video:false});
+          }
+          inputs = await media.enumerateDevices();
+        } catch (error) {
+          if (requestAccess) message = error.name === "NotAllowedError" ? "Audio input access was declined. Allow microphone access to list named inputs." : error.message;
+        } finally {
+          for (const track of permissionStream?.getTracks() || []) track.stop();
+        }
+      }
+      if (studioAudioApi) {
+        status.textContent = "Looking for Windows playback outputs…";
+        const reply = await post("outputs", {}, AbortSignal.any([discovery.signal, AbortSignal.timeout(8000)]));
+        if (reply.status === 409) throw new Error("Music Sync is open in another tab. Stop it there, then refresh.");
+        if (!reply.ok) throw new Error("Start the Music Sync server, then refresh the outputs.");
+        devices = await reply.json();
+      }
     } catch (error) {
-      output.replaceChildren(...browserChoices);
-      status.textContent = error.name === "TypeError" ? "Studio’s audio server is unavailable. Start it and refresh the outputs." : error.message;
-    } finally { discovery = null; sourceHint(); controls(); }
+      message = error.name === "TypeError" ? "Studio’s audio server is unavailable. Start it and refresh the outputs." : error.message;
+    } finally {
+      const choices = [...devices.map(d => new Option(d.name + (d.default ? " (default)" : ""), d.id)), ...browserAudioSources(inputs)];
+      const prompt = new Option("Choose an audio source…", "");
+      prompt.disabled = true;
+      output.replaceChildren(prompt, ...choices);
+      output.value = choices.find(o => o.value === previous)?.value || devices.find(d => d.default)?.id || devices[0]?.id || "";
+      status.textContent = message || (choices.length ? "" : "Audio capture is unavailable in this browser.");
+      discovery = null;
+      sourceHint();
+      controls();
+    }
   }
 
   function stop(message = "Music Sync stopped.", lightsOff = true) {
@@ -417,7 +436,7 @@
       current.watchdog = setTimeout(() => { if (session === current) stop("The audio output stopped responding. Refresh the outputs and try again."); }, 8000);
     };
     try {
-      if (output.value === sharedAudio || output.value === microphoneAudio) {
+      if (output.value === sharedAudio || output.value === microphoneAudio || output.value.startsWith(inputPrefix)) {
         current.browserCapture = true;
         await captureBrowserAudio(output.value, current.controller.signal, frame => acceptFrames(current, [frame]));
         return;
@@ -442,8 +461,16 @@
     } catch (error) { if (current === session) stop(error.message); }
   }
   toggle.onclick = () => session || resumeDevice ? stop() : void start();
-  output.onchange = () => { sourceHint(); if (session) { stop(); void start(); } else if (resumeDevice) stop(); };
-  el("musicRefresh").onclick = listOutputs;
+  output.onchange = () => {
+    sourceHint();
+    if (session) {
+      stop();
+      if (output.value !== sharedAudio) void start();
+    } else if (resumeDevice) stop();
+    controls();
+  };
+  el("musicRefresh").onclick = () => listOutputs();
+  el("musicInputs").onclick = () => listOutputs(true);
   document.addEventListener("studio-pane", e => {
     if (e.detail === "music") { if (!session) void listOutputs(); }
     else stop();

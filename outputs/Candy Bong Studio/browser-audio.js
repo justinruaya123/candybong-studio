@@ -2,12 +2,19 @@
 
 const sharedAudio = "browser:share";
 const microphoneAudio = "browser:microphone";
+const inputPrefix = "browser:input:";
 
-function browserAudioSources() {
+function browserAudioSources(devices = []) {
   const choices = [];
   if (!window.AudioContext) return choices;
-  if (navigator.mediaDevices?.getDisplayMedia) choices.push(new Option("Shared tab or system audio", sharedAudio));
-  if (navigator.mediaDevices?.getUserMedia) choices.push(new Option("Microphone", microphoneAudio));
+  if (navigator.mediaDevices?.getUserMedia) {
+    choices.push(new Option("Default audio input", microphoneAudio));
+    for (const device of devices) {
+      if (device.kind === "audioinput" && device.label && device.deviceId && device.deviceId !== "default")
+        choices.push(new Option(device.label, inputPrefix + device.deviceId));
+    }
+  }
+  if (navigator.mediaDevices?.getDisplayMedia) choices.push(new Option("Share tab or system audio…", sharedAudio));
   return choices;
 }
 
@@ -56,15 +63,17 @@ async function captureBrowserAudio(id, signal, onFrame) {
   let stream, timer;
   try {
     // Request capture in the click handler's activation. Audio stays in the analyser.
+    const audio = {echoCancellation:false, noiseSuppression:false, autoGainControl:false};
+    if (id.startsWith(inputPrefix)) audio.deviceId = {exact:id.slice(inputPrefix.length)};
     const capture = id === sharedAudio
       ? navigator.mediaDevices.getDisplayMedia({video:{displaySurface:"browser"}, audio:true, systemAudio:"include", selfBrowserSurface:"exclude"})
-      : navigator.mediaDevices.getUserMedia({audio:{echoCancellation:false, noiseSuppression:false, autoGainControl:false}});
+      : navigator.mediaDevices.getUserMedia({audio, video:false});
     const resume = context.resume();
     resume.catch(() => {}); // Permission can be dismissed while resume is pending.
     stream = await capture;
     signal.throwIfAborted();
     const track = stream.getAudioTracks()[0];
-    if (!track) throw new Error("No audio was shared. Choose a tab and enable Share tab audio, or select Microphone.");
+    if (!track) throw new Error("No audio was shared. Enable Share tab audio or select an audio input.");
     const source = context.createMediaStreamSource(new MediaStream([track]));
     const analyser = context.createAnalyser();
     analyser.fftSize = 1024;

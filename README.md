@@ -9,7 +9,7 @@ Control a TWICE Candy Bong Infinity running stock firmware. Change colors and br
 ## Use the hosted app
 
 1. Open Studio in a Web Bluetooth browser such as Chrome on macOS or Windows. Turn on the stick and click **Pair lightstick**. The hosted site asks for its own pairing permission.
-2. Open **Music Sync**. Choose **Shared tab or system audio**, click **Start Music Sync**, select your music tab, and enable **Share tab audio**. System audio is available when your browser offers it. Choose **Microphone** to use sound in the room. You can also preview the lighting before pairing.
+2. Open **Music Sync**, click **Show audio inputs**, and allow microphone access to list your microphones and virtual audio inputs. Choose a device under **Audio source**, then click **Start Music Sync**. For music playing in a browser tab, choose **Share tab or system audio…** and enable **Share tab audio** in the sharing picker. To capture a specific speaker or headset output, use the local Windows launcher.
 3. To launch Studio in its own window, use the browser’s **Install app** action where available.
 
 The app offers audio sources based on browser capabilities. Browsers without Web Bluetooth can still preview Music Sync. [Web Bluetooth platform support](https://developer.chrome.com/docs/capabilities/bluetooth) · [Browser audio sharing](https://developer.chrome.com/docs/web-platform/screen-sharing-controls)
