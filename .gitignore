@@ -1,0 +1,11 @@
+__pycache__/
+*.py[cod]
+.venv/
+.env
+.env.*
+/work/*
+!/work/controller-check.cjs
+!/work/music-clock-check.cjs
+!/work/music-smoke.cjs
+!/work/music-fixture.py
+!/work/music-hardware-test.py
