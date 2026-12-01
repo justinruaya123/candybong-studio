@@ -18,16 +18,6 @@ header{border-bottom:1px solid var(--line)}.mast,main{max-width:1310px;margin:au
 .sequenceStep button{padding:2px 4px;min-height:28px;border:0;margin-left:auto}
 .saveOption{display:flex;align-items:center;gap:7px}
 #sequence input[type=checkbox],#music input[type=checkbox]{display:inline;width:18px;min-height:18px;margin:0;flex-shrink:0}
-#pixels>p,#pixels>.pairButtons{margin:9px 0}
-#ringMap{position:relative;isolation:isolate;width:min(100%,340px);aspect-ratio:1;margin:8px auto 15px;background:radial-gradient(circle,#382f38 0 32%,#47404a 33% 37%,#29252c 38% 63%,#544653 64% 66%,#28232b 67%);border-radius:50%}
-#ringMap::before{content:"Mirror";position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);color:#fff2e9;font-size:12px}
-.pixelDot{position:absolute;transform:translate(-50%,-50%);width:11%;height:11%;min-height:0;padding:0;border-radius:50%;border:2px solid #aa9ca9;background:var(--pixel);color:white;font-size:12px;line-height:1;text-shadow:0 0 3px black,1px 1px 2px black,-1px -1px 2px black}
-.pixelDot[aria-pressed=true]{outline:3px solid #ff998f;outline-offset:2px}
-.pixelDot:focus-visible{outline:3px solid white;outline-offset:2px}
-#pixelHex{margin-left:auto;font-variant-numeric:tabular-nums}
-#pixelFigure{display:grid;place-items:center;background:#e8dee4;padding:16px}
-#pixelFigure #ringMap{width:min(100%,385px);margin:0}
-@media(max-width:700px){.instrument #pixelFigure{height:auto;min-height:0}#pixelFigure #ringMap{width:min(100%,310px)}}
 @media(max-width:480px){nav button{font-size:14px}.console{padding-inline:12px}}
 .console nav{flex-wrap:wrap}.console nav button{white-space:nowrap}
 @media(max-width:1020px){.console nav button{flex:1 0 30%}}

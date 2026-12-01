@@ -9,7 +9,7 @@ from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
 
-STUDIO = Path(__file__).resolve().parent
+STUDIO = Path(__file__).resolve().parent / "outputs" / "Candy Bong Studio"
 HOST = "127.0.0.1"
 WEB_PORT = 8765
 POLL_SECONDS = 0.25
@@ -28,6 +28,7 @@ class LocalServer(ThreadingHTTPServer):
 
 def audio_worker():
     # Keep native audio imports and capture failures outside the web process.
+    sys.path.insert(0, str(STUDIO))
     from music_server import PORT, StudioHandler
 
     with LocalServer((HOST, PORT), StudioHandler) as server:

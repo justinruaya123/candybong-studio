@@ -106,7 +106,7 @@ async function checkBeatPriority(browser) {
     const page = await browser.newPage({viewport:{width:390,height:844}});
     if (process.env.MUSIC_ISOLATED_TEST === "1") {
       // Use the virtual cable without taking over a user's active Studio capture.
-      testAudio = spawn("work/music-runtime/Scripts/python.exe", ["-B","-u","-c",
+      testAudio = spawn(".venv/Scripts/python.exe", ["-B","-u","-c",
         "import sys;sys.path.insert(0,'outputs/Candy Bong Studio');import music_server as m;s=m.ThreadingHTTPServer(('127.0.0.1',0),m.StudioHandler);m.PORT=s.server_port;print(m.PORT,flush=True);s.serve_forever()"],
         {stdio:["ignore","pipe","ignore"]});
       const ports = require("node:readline").createInterface({input:testAudio.stdout})[Symbol.asyncIterator]();
@@ -194,7 +194,7 @@ async function checkBeatPriority(browser) {
     });
     await page.click("#musicToggle");
     await page.waitForFunction(() => document.querySelector("#musicStatus").textContent.includes("Listening"));
-    const fixture = spawn("work/music-runtime/Scripts/python.exe", ["-B","work/music-fixture.py"]);
+    const fixture = spawn(".venv/Scripts/python.exe", ["-B","work/music-fixture.py"]);
     const ended = new Promise((resolve,reject)=>fixture.on("exit", code => code ? reject(new Error("Audio fixture failed")) : resolve()));
     await page.waitForFunction(() => packets.some(p => p[1]===230 && p[3]>30));
     await page.selectOption("#musicColorSource","tone");

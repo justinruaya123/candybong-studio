@@ -19,8 +19,6 @@ async function main() {
             const [prefix, op, slot, page] = bytes;
             if (op===0xa5 && page===window.rejectPage) throw new Error("Simulated interrupted upload");
             let reply;
-            if (op === 0xf1 && window.pixelSupport)
-              reply = bytes.length === 2 ? [prefix,op,0,12,10] : [prefix,op,1,slot,page];
             if (op === 0x18) reply=[prefix,0xb4,2,1,window.versionMinor,0];
             if (op === 0xa5) {
               window.savedBytes.set(bytes.slice(4,4+Math.min(15,2304-(page-1)*15)),(page-1)*15);
@@ -63,26 +61,7 @@ async function main() {
     const base = process.env.STUDIO_URL || "http://127.0.0.1:8765/";
     await page.goto(base);
     await page.screenshot({path:"work/controller-desktop.png",fullPage:true});
-    assert.equal(await page.locator("#applyColor,#applyEffect,#applyPixels").count(),0);
-    await page.click("[data-pane=pixels]");
-    const dots = page.locator(".pixelDot");
-    assert.equal(await dots.count(),22);
-    await dots.nth(0).click();
-    await dots.nth(12).click();
-    await page.locator("#pixelColor").fill("#00ff00");
-    if (new URL(base).port === "8766") {
-      await page.waitForFunction(()=>document.querySelectorAll(".pixelDot")[12].getAttribute("aria-label").endsWith("#00fa00"));
-      assert.equal(await dots.first().getAttribute("aria-label"),"Outer 1, #fa6464");
-    }
-    await page.click("#pixelOff");
-    await page.waitForFunction(()=>document.querySelectorAll(".pixelDot")[12].getAttribute("aria-label")==="Mirror 1, off");
-    await page.setViewportSize({width:375,height:820});
-    await dots.nth(21).click();
-    assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
-    await page.screenshot({path:"work/pixel-editor-mobile.png",fullPage:true});
-    await page.setViewportSize({width:1280,height:850});
-    await page.click("#clearPixels");
-    assert.equal(await page.locator('.pixelDot[aria-label$=", off"]').count(),22);
+    assert.equal(await page.locator("#applyColor,#applyEffect").count(),0);
     await page.click("[data-pane=lighting]");
     await page.evaluate(()=>{
       const choose=navigator.bluetooth.requestDevice.bind(navigator.bluetooth);
@@ -187,18 +166,6 @@ async function main() {
     await page.getByRole("button",{name:"Cancel resume"}).click();
     await page.waitForFunction(()=>document.querySelector("#status").textContent==="Connected");
     assert.equal(await page.evaluate(()=>window.audioOpens),2);
-    await page.click("[data-pane=pixels]");
-    await page.getByText("Two-pixel Bluetooth prototype", {exact:true}).click();
-    await page.click("#checkPixels");
-    await page.waitForFunction(()=>document.querySelector("#pixelStatus").textContent.includes("unconfirmed"));
-    assert(await page.locator("#pixelControls").isHidden());
-    assert.deepEqual(await page.evaluate(()=>writes.at(-1)),[255,241]);
-    await page.evaluate(()=>window.pixelSupport=true);
-    await page.click("#checkPixels");
-    await page.selectOption("#outerPixel","4");
-    await page.selectOption("#innerPixel","7");
-    await page.waitForFunction(()=>document.querySelector("#pixelStatus").textContent.includes("outer LED 4 and mirror LED 7"));
-    assert.deepEqual(await page.evaluate(()=>writes.at(-1)),[255,241,4,7]);
     await page.click("[data-pane=sequence]");
     await page.click("#addStep"); await page.getByRole("button",{name:"Remove color 4"}).click();
     await page.selectOption("#stepTime","250");

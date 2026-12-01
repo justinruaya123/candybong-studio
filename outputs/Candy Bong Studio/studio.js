@@ -14,9 +14,6 @@ const effectSpecs = {
 const rgbEffects = new Set(["blink", "fade", "slowFade"]);
 let busy = false;
 let eventCount = 0;
-const pixelCommand = [0xff, 0xf1];
-const ringSizes = [12, 10];
-let pixelSession = null;
 const stick = new Lightstick(refresh, record);
 const liveIntervalMs = 65;
 let liveEdit = null;
@@ -91,14 +88,7 @@ function refresh() {
   el("chooseStick").hidden = !remembered;
   el("chooseStick").disabled = busy;
   for (const button of document.querySelectorAll(".tx")) button.disabled = busy || !connected;
-  if (!connected) {
-    cancelEdit();
-    pixelSession = null;
-    el("pixelStatus").textContent = "";
-  }
-  const pixelReady = connected && pixelSession === stick.attempt;
-  el("pixelControls").hidden = !pixelReady;
-  el("pixelControls").disabled = !pixelReady || busy;
+  if (!connected) cancelEdit();
   for (const input of document.querySelectorAll("#lighting input, #lighting select, #swatches button, #effects input, #effects select"))
     input.disabled = busy && !temporaryPlayback;
   renderEndpoints();
@@ -161,8 +151,6 @@ function loadPreview() {
   drawPreview();
 }
 function showPane(name) {
-  lightImage.closest("figure").hidden = name === "pixels";
-  el("pixelFigure").hidden = name !== "pixels";
   for (const button of document.querySelectorAll("[data-pane]")) {
     const active = button.dataset.pane === name;
     button.setAttribute("aria-pressed", active);
@@ -279,9 +267,6 @@ window.addEventListener("pageshow", () => {
 window.addEventListener("focus", () => stick.checkOtherTab());
 for (const mode of ["on","off"]) el(mode).onclick = () => run(() => stick.write(frame(mode)), "Light command sent.");
 el("echo").onclick = () => run(() => stick.write(frame("echo", parseHex(el("echoBytes").value, 18, true))), "Echo sent. Check the connection log for a reply.");
-for (const [index, id] of ["outerPixel", "innerPixel"].entries()) {
-  for (let value = 1; value <= ringSizes[index]; value++) el(id).add(new Option(value, value));
-}
 // The response can arrive before the write promise resolves. Install both
 // listeners first and release them even after a timeout or a disconnect.
 async function exchangeCommand(response, packet, matches, timeoutMs = 3000) {
@@ -306,37 +291,6 @@ async function exchangeCommand(response, packet, matches, timeoutMs = 3000) {
     device.removeEventListener("gattserverdisconnected", dropped);
   }
 }
-async function pixelRequest(parameters, expected) {
-  const session = stick.attempt;
-  const response = stick.characteristics.find(c => c.uuid === RESPONSE);
-  if (!response || !(response.properties.notify || response.properties.indicate))
-    throw new Error("Pixel control needs a Bluetooth response endpoint with notifications.");
-  await stick.subscribe(response);
-  const reply = [...pixelCommand, ...expected];
-  await exchangeCommand(response, [...pixelCommand, ...parameters],
-    bytes => bytes.length === reply.length && bytes.every((value, i) => value === reply[i]));
-  if (session !== stick.attempt) throw new Error("The lightstick connection changed.");
-  return session;
-}
-el("checkPixels").onclick = () => run(async () => {
-  pixelSession = null;
-  el("pixelStatus").textContent = "Checking firmware…";
-  try {
-    pixelSession = await pixelRequest([], [0, ...ringSizes]);
-    el("pixelStatus").textContent = "Two-pixel control available.";
-  } catch (error) {
-    if (stick.state === "Connected")
-      el("pixelStatus").textContent = "Pixel support unconfirmed. Stock v1.3 does not support this command.";
-    throw error;
-  }
-});
-el("pixelControls").onchange = () => scheduleEdit(async () => {
-  if (pixelSession !== stick.attempt) throw new Error("Check pixel support on this connection first.");
-  const pair = [Number(el("outerPixel").value), Number(el("innerPixel").value)];
-  el("pixelStatus").textContent = "";
-  await pixelRequest(pair, [1, ...pair]);
-  el("pixelStatus").textContent = `Firmware acknowledged outer LED ${pair[0]} and mirror LED ${pair[1]}.`;
-});
 el("dfu").onclick = () => {
   if (confirm("Hold the physical power button. Send the command to restart this lightstick in firmware-update mode?"))
     run(() => stick.write(new TextEncoder().encode("@dfu"), stick.command, {expectDisconnect:true}), "Update-mode command sent.");

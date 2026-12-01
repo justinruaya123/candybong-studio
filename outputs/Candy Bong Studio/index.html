@@ -11,9 +11,8 @@
   <p id="notice" role="status" hidden></p>
   <div class="instrument">
     <figure><img id="product" src="lightstick.webp" alt="Illustrated color preview of the Candy Bong Infinity lightstick"><figcaption><span>Color preview</span><b>Infinity</b></figcaption></figure>
-    <figure id="pixelFigure" hidden><div id="ringMap" role="group" aria-label="Outer ring and infinity mirror"></div></figure>
     <section class="console" aria-label="Controller settings">
-      <nav aria-label="Controller sections"><button data-pane="lighting" aria-pressed="true">Lighting</button><button data-pane="effects">Effects</button><button data-pane="music">Music Sync</button><button data-pane="pixels">Pixels</button><button data-pane="sequence">Sequence</button><button data-pane="device">Device</button></nav>
+      <nav aria-label="Controller sections"><button data-pane="lighting" aria-pressed="true">Lighting</button><button data-pane="effects">Effects</button><button data-pane="music">Music Sync</button><button data-pane="sequence">Sequence</button><button data-pane="device">Device</button></nav>
       <section id="lighting">
         <label>Light mode<select id="lightMode"><option value="solid">Solid color</option><option value="palette">Built-in palette</option></select></label>
         <div id="picker"><label class="colorbox"><input type="color" id="color" value="#ff6b6b"><span id="hex">#FF6B6B</span><span class="pickhint">Choose color</span></label><div id="swatches" aria-label="Color presets"></div></div>
@@ -56,23 +55,6 @@
         <button id="musicToggle" class="primary" disabled>Start Music Sync</button>
         <p id="musicStatus" class="small" role="status"></p>
       </section>
-      <section id="pixels" hidden aria-label="Pixel editor">
-        <h2>Pixel editor</h2>
-        <p class="small" id="pixelTarget"></p>
-        <label class="colorbox">Pixel color <input id="pixelColor" type="color" value="#ff6b6b"><output id="pixelHex" for="pixelColor">#FF6B6B</output></label>
-        <p class="small">Tap LEDs to paint. Changing the color updates the selected LED.</p>
-        <div class="pairButtons"><button id="pixelOff">Turn pixel off</button><button id="clearPixels">Clear both rings</button></div>
-        <p class="small" id="paintStatus" role="status"></p>
-        <details><summary>Two-pixel Bluetooth prototype</summary>
-          <p class="small">Compatible prototype firmware can light one white LED on each ring. Stock v1.3 supports whole-stick lighting and effects.</p>
-          <button id="checkPixels" class="tx">Check pixel support</button>
-          <fieldset id="pixelControls" hidden disabled><legend>Live LED pair</legend>
-            <label>Outer ring<select id="outerPixel"></select></label>
-            <label>Infinity mirror<select id="innerPixel"></select></label>
-          </fieldset>
-          <p id="pixelStatus" class="small" role="status"></p>
-        </details>
-      </section>
       <section id="sequence" hidden>
         <h2>Whole-stick color sequence</h2>
         <fieldset id="sequenceEditor"><legend>Colors in playback order</legend>
@@ -97,7 +79,6 @@
 <script src="bluetooth.js"></script>
 <script src="studio.js"></script>
 <script src="sequence.js"></script>
-<script src="pixels.js"></script>
 <script src="music-beat.js"></script>
 <script src="music.js"></script>
 </html>

@@ -1,6 +1,5 @@
 @echo off
 setlocal
-set "musicPython=%~dp0..\..\work\music-runtime\Scripts\python.exe"
-if not exist "%musicPython%" set "musicPython=python"
-"%musicPython%" -B "%~dp0studio_server.py"
+cd /d "%~dp0..\.."
+uv run studio.py
 if errorlevel 1 pause

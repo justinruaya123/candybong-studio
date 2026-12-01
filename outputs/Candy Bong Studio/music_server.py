@@ -18,7 +18,7 @@ import pyaudiowpatch as pa
 
 PORT = 8767
 STUDIO = Path(__file__).resolve().parent
-ORIGINS = {f"http://{host}:{port}" for host in ("127.0.0.1", "localhost") for port in (8765, 8766, PORT)}
+ORIGINS = {f"http://{host}:{port}" for host in ("127.0.0.1", "localhost") for port in (8765, PORT)}
 # Random color blink at speed zero takes seven 82-tick RTC periods per color.
 FRAME_PERIOD = 7 * 82 / 32768
 MIN_PULSE_INTERVAL = 0.36
