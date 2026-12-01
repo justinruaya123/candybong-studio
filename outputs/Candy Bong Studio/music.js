@@ -1,7 +1,6 @@
 "use strict";
 
 (() => {
-  const api = "http://127.0.0.1:8767/music/";
   const twice = () => ["#fcc89b", "#ff5fa2"].map(color => ({color, brightness:100}));
   const gradientKey = "candybong.musicGradient";
   const maxStops = 5;
@@ -176,13 +175,29 @@
   async function post(route, body, signal) {
     // Windows can need a moment to release the previous capture when switching or reloading.
     for (let attempt = 0; ; attempt++) {
-      const reply = await fetch(api + route, {method:"POST", headers:{"Content-Type":"application/json"}, body:JSON.stringify(body), signal});
+      const reply = await fetch(studioAudioApi + route, {method:"POST", headers:{"Content-Type":"application/json"}, body:JSON.stringify(body), signal});
       if (reply.status !== 409 || attempt >= 6) return reply;
       await delay(200);
     }
   }
+  function sourceHint() {
+    const hint = el("musicSourceHint");
+    hint.hidden = output.value !== sharedAudio;
+    hint.textContent = "Choose the tab playing music and enable Share tab audio. System audio is available when the browser offers it.";
+  }
   async function listOutputs() {
     if (discovery || session) return;
+    const browserChoices = browserAudioSources();
+    el("musicRefresh").hidden = !studioAudioApi;
+    if (!studioAudioApi) {
+      const previous = output.value;
+      output.replaceChildren(...browserChoices);
+      if (browserChoices.some(o => o.value === previous)) output.value = previous;
+      status.textContent = output.value ? "" : "Audio capture is unavailable. Open Studio over HTTPS or localhost in a browser with audio capture.";
+      sourceHint();
+      controls();
+      return;
+    }
     discovery = new AbortController();
     const previous = output.value;
     controls();
@@ -192,13 +207,13 @@
       if (reply.status === 409) throw new Error("Music Sync is open in another tab. Stop it there, then refresh.");
       if (!reply.ok) throw new Error("Start the Music Sync server, then refresh the outputs.");
       const devices = await reply.json();
-      output.replaceChildren(...devices.map(d => new Option(d.name + (d.default ? " (default)" : ""), d.id)));
-      output.value = devices.find(d => d.id === previous)?.id || devices.find(d => d.default)?.id || devices[0]?.id || "";
+      output.replaceChildren(...devices.map(d => new Option(d.name + (d.default ? " (default)" : ""), d.id)), ...browserChoices);
+      output.value = [...output.options].find(o => o.value === previous)?.value || devices.find(d => d.default)?.id || output.options[0]?.value || "";
       status.textContent = devices.length ? "" : "Windows reported no active playback devices.";
     } catch (error) {
-      output.replaceChildren();
+      output.replaceChildren(...browserChoices);
       status.textContent = error.name === "TypeError" ? "Studio’s audio server is unavailable. Start it and refresh the outputs." : error.message;
-    } finally { discovery = null; controls(); }
+    } finally { discovery = null; sourceHint(); controls(); }
   }
 
   function stop(message = "Music Sync stopped.", lightsOff = true) {
@@ -309,7 +324,7 @@
         if (current.timedWrites) meter.textContent += " · " + Math.round(current.dispatchTime / current.timedWrites) + " ms capture to send";
         meter.textContent += " · " + Math.round(current.writeTime / current.writes) + " ms write call";
       }
-      meter.title = "Capture to send starts at the Windows audio callback. Write time ends when the Bluetooth API completes.";
+      meter.title = "Capture to send starts when the audio source reports the sample. Write time ends when the Bluetooth API completes.";
       current.rateSince = now;
       current.writes = current.skipped = 0;
       current.writeTime = current.dispatchTime = current.timedWrites = 0;
@@ -354,6 +369,38 @@
       catch (error) { if (session === current) stop("Bluetooth write failed: " + error.message, false); }
     }, true);
   }
+  function acceptFrames(current, frames) {
+    if (current !== session) return;
+    const state = frames.at(-1);
+    const now = performance.now();
+    const wallNow = Date.now();
+    const attack = frames.findLast(f => f.beat && (!f.capturedMs || wallNow - f.capturedMs < maxFrameAge));
+    const hit = Boolean(attack);
+    const hitTime = hit ? now - Math.max(0, wallNow - (attack.capturedMs ?? wallNow)) : now;
+    if (settings.mode === "auto") {
+      current.clock.expire(now);
+      if (hit) current.clock.observe(hitTime, settings);
+    } else if (current.clock.period === null && state.level > 0.035) {
+      current.clock.setManual(taps.at(-1) ?? now, settings.bpm);
+    }
+    // Older audio servers combine RMS energy and a fixed 240 ms onset envelope.
+    if (hit) current.lastAttack = hitTime;
+    const originalPulse = Math.exp(-(now - current.lastAttack) / 240);
+    current.energy = state.energy ?? Math.max(0, Math.min(1, (state.level - 0.35 * originalPulse) / 0.65));
+    if (current.last && state.level > 0.035) {
+      const blend = -Math.expm1(-(now - current.received) / sensitivityWindowMs);
+      for (const [key, value] of [["energy", current.energy], ["position", state.position], ["tone", state.tone]]) {
+        if (Number.isFinite(value)) current.centers[key] += (value - current.centers[key]) * blend;
+      }
+    }
+    current.received = now;
+    tempoLabel();
+    const message = state.level < 0.015 ? "Listening · waiting for music" : current.hardware ? "Syncing · lightstick connected" : "Previewing · lightstick disconnected";
+    if (status.textContent !== message) status.textContent = message;
+    if (current.hardware && !current.last) { playingSaved = false; sequenceUi(); }
+    current.last = state;
+    render(current);
+  }
   async function start() {
     if (busy || !output.value) return;
     const current = {controller:new AbortController(), clock:new MusicBeatClock(), attempt:stick.attempt,
@@ -369,8 +416,13 @@
       clearTimeout(current.watchdog);
       current.watchdog = setTimeout(() => { if (session === current) stop("The audio output stopped responding. Refresh the outputs and try again."); }, 8000);
     };
-    watchdog();
     try {
+      if (output.value === sharedAudio || output.value === microphoneAudio) {
+        current.browserCapture = true;
+        await captureBrowserAudio(output.value, current.controller.signal, frame => acceptFrames(current, [frame]));
+        return;
+      }
+      watchdog();
       const reply = await post("stream", {id:output.value, stickName:current.hardware ? stick.device.name : undefined}, current.controller.signal);
       if (!reply.ok) throw new Error(reply.status === 409 ? "Audio is in use by another Music Sync session." : "Could not open this audio output. Refresh and select it again.");
       const reader = reply.body.pipeThrough(new TextDecoderStream()).getReader();
@@ -385,40 +437,12 @@
         buffer = lines.pop();
         if (!lines.length) continue;
         const frames = lines.map(line => JSON.parse(line));
-        const state = frames.at(-1);
-        const now = performance.now();
-        const wallNow = Date.now();
-        const attack = frames.findLast(f => f.beat && (!f.capturedMs || wallNow - f.capturedMs < maxFrameAge));
-        const hit = Boolean(attack);
-        const hitTime = hit ? now - Math.max(0, wallNow - (attack.capturedMs ?? wallNow)) : now;
-        if (settings.mode === "auto") {
-          current.clock.expire(now);
-          if (hit) current.clock.observe(hitTime, settings);
-        } else if (current.clock.period === null && state.level > 0.035) {
-          current.clock.setManual(taps.at(-1) ?? now, settings.bpm);
-        }
-        // Older audio servers combine RMS energy and a fixed 240 ms onset envelope.
-        if (hit) current.lastAttack = hitTime;
-        const originalPulse = Math.exp(-(now - current.lastAttack) / 240);
-        current.energy = state.energy ?? Math.max(0, Math.min(1, (state.level - 0.35 * originalPulse) / 0.65));
-        if (current.last && state.level > 0.035) {
-          const blend = -Math.expm1(-(now - current.received) / sensitivityWindowMs);
-          for (const [key, value] of [["energy", current.energy], ["position", state.position], ["tone", state.tone]]) {
-            if (Number.isFinite(value)) current.centers[key] += (value - current.centers[key]) * blend;
-          }
-        }
-        current.received = now;
-        tempoLabel();
-        const message = state.level < 0.015 ? "Listening · waiting for music" : current.hardware ? "Syncing · lightstick connected" : "Previewing · lightstick disconnected";
-        if (status.textContent !== message) status.textContent = message;
-        if (current.hardware && !current.last) { playingSaved = false; sequenceUi(); }
-        current.last = state;
-        render(current);
+        acceptFrames(current, frames);
       }
     } catch (error) { if (current === session) stop(error.message); }
   }
   toggle.onclick = () => session || resumeDevice ? stop() : void start();
-  output.onchange = () => { if (session) { stop(); void start(); } else if (resumeDevice) stop(); };
+  output.onchange = () => { sourceHint(); if (session) { stop(); void start(); } else if (resumeDevice) stop(); };
   el("musicRefresh").onclick = listOutputs;
   document.addEventListener("studio-pane", e => {
     if (e.detail === "music") { if (!session) void listOutputs(); }
@@ -426,7 +450,7 @@
   });
   document.addEventListener("lightstick-state", () => {
     if (session && (session.attempt !== stick.attempt || session.hardware !== (stick.state === "Connected"))) {
-      const retry = session.hardware && stick.recoveryDevice;
+      const retry = !session.browserCapture && session.hardware && stick.recoveryDevice;
       stop(retry ? "Bluetooth link lost. Music Sync will resume after reconnection." :
         "Connection changed. Start Music Sync to use the current output.", false);
       resumeDevice = retry || null;

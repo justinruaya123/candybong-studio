@@ -1,12 +1,24 @@
 # Candy Bong Studio
 
-Control a TWICE Candy Bong Infinity over Bluetooth from Chrome or Edge. Studio runs locally and uses the stick’s stock firmware for colors, brightness, built-in effects, and custom color sequences. Music Sync listens to a selected Windows playback output and maps the music to a color and brightness gradient.
+Control a TWICE Candy Bong Infinity running stock firmware. Change colors and brightness, play effects and sequences, or use Music Sync to drive the lightstick from a TWICE color gradient.
+
+**[Open Candy Bong Studio](https://justinruaya123.github.io/candybong-studio/)**. The hosted app loads its Bluetooth controls and audio analysis automatically. Audio is processed on your device.
+
+![Candy Bong Studio showing the lightstick preview, color presets, and brightness controls](docs/studio.png)
+
+## Use the hosted app
+
+1. Open Studio in a Web Bluetooth browser such as Chrome on macOS or Windows. Turn on the stick and click **Pair lightstick**. The hosted site asks for its own pairing permission.
+2. Open **Music Sync**. Choose **Shared tab or system audio**, click **Start Music Sync**, select your music tab, and enable **Share tab audio**. System audio is available when your browser offers it. Choose **Microphone** to use sound in the room. You can also preview the lighting before pairing.
+3. To launch Studio in its own window, use the browser’s **Install app** action where available.
+
+The app offers audio sources based on browser capabilities. Browsers without Web Bluetooth can still preview Music Sync. [Web Bluetooth platform support](https://developer.chrome.com/docs/capabilities/bluetooth) · [Browser audio sharing](https://developer.chrome.com/docs/web-platform/screen-sharing-controls)
 
 ## BLE credits
 
 The original BLE groundwork is by **maximus64**. Their reverse engineering identified the Infinity’s Nordic UART service and documented the command packets for lighting, animations, brightness, and echo. Those findings are the basis of Studio’s Bluetooth controls. [Original BLE command reference](https://github.com/maximus64/candybong#ble-command-handler) · [Original Android proof of concept](https://github.com/maximus64/candybong/tree/main/android/CandybongInfinity)
 
-## Run on Windows
+## Run locally on macOS, Windows, or Linux
 
 Install [uv](https://docs.astral.sh/uv/getting-started/installation/) once. From the repository root, start Studio with one command.
 
@@ -18,6 +30,6 @@ On the first run, uv sets up Python 3.12 and installs the locked dependencies. L
 
 1. Open [Studio on localhost](http://127.0.0.1:8765/) in Chrome or Edge.
 2. Turn on the lightstick, click **Pair lightstick**, and select **TWICE LightStick** or **TWICE Candybong**.
-3. For audio-reactive lighting, open **Music Sync**, select the speaker or headset playing your music, and click **Start Music Sync**. Enable **Prioritize beats over fades** to skip intermediate updates when Bluetooth is busy.
+3. For audio-reactive lighting, open **Music Sync** and select a source. The Windows launcher also lists individual playback devices, including speakers and headsets. Enable **Prioritize beats over fades** to skip intermediate updates when Bluetooth is busy.
 
-Keep the launcher running while using Studio. It serves the controller on port 8765 and supervises the local audio worker on port 8767.
+Keep the launcher running while using Studio. It serves the controller on port 8765. On Windows it also starts and supervises the audio worker on port 8767.

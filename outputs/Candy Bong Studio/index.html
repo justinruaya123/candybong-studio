@@ -4,6 +4,8 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="theme-color" content="#f9f6f2">
 <title>Candy Bong Studio</title>
+<link rel="manifest" href="studio.webmanifest">
+<link rel="icon" href="icon-192.png">
 <link rel="stylesheet" href="studio.css">
 <header><div class="mast"><strong><i aria-hidden="true"></i>Candy Bong <em>/</em> Studio</strong><span id="status" role="status">Disconnected</span></div></header>
 <main>
@@ -24,8 +26,9 @@
         <div id="effectFields"></div>
       </section>
       <section id="music" hidden aria-label="Music Sync">
-        <label for="musicOutput">Audio output</label>
+        <label for="musicOutput">Audio source</label>
         <div class="musicRow"><select id="musicOutput"></select><button id="musicRefresh" type="button">Refresh</button></div>
+        <p id="musicSourceHint" class="small" hidden></p>
         <div id="musicInputGain"></div>
         <div class="musicRow musicMeter"><label for="musicLevel">Captured level</label><meter id="musicLevel" min="0" max="100" value="0"></meter><span id="musicLevelText">0%</span></div>
         <div class="musicHeading"><h2>Color gradient</h2><button id="musicReset">Reset to TWICE</button></div>
@@ -80,5 +83,7 @@
 <script src="studio.js"></script>
 <script src="sequence.js"></script>
 <script src="music-beat.js"></script>
+<script src="studio-config.js"></script>
+<script src="browser-audio.js"></script>
 <script src="music.js"></script>
 </html>

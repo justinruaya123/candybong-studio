@@ -1,0 +1,55 @@
+name: Publish Studio
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: studio-pages
+  cancel-in-progress: false
+
+jobs:
+  local-launcher:
+    strategy:
+      matrix:
+        os: [ubuntu-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v7
+      - name: Verify browser-only local startup
+        run: |
+          uv sync --locked
+          uv run --no-sync studio.py &
+          trap 'kill $! || true' EXIT
+          curl --fail --silent --retry 15 --retry-connrefused http://127.0.0.1:8765/ | grep -q 'Candy Bong Studio'
+          curl --fail --silent http://127.0.0.1:8765/studio-config.js | grep -q 'studioAudioApi = null'
+
+  package:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Collect browser assets
+        run: |
+          mkdir site
+          cp "outputs/Candy Bong Studio/"*.{html,css,js,webmanifest,webp,png} site/
+      - uses: actions/upload-pages-artifact@v4
+        with:
+          path: site
+
+  deploy:
+    needs: [package, local-launcher]
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.publish.outputs.page_url }}
+    steps:
+      - id: publish
+        uses: actions/deploy-pages@v4

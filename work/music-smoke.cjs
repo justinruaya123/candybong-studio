@@ -223,6 +223,6 @@ async function checkBeatPriority(browser) {
     assert.equal(await page.locator("#musicLevel").evaluate(m => m.value),0);
     assert.deepEqual(errors, []);
     if (hardware) console.log("Real Bluetooth completed", await page.evaluate(()=>packets.length), "writes including lights off. Busiest one-second window:",await page.evaluate(()=>Math.max(...deliveryTimes.map(t=>deliveryTimes.filter(u=>u<=t && t-u<1000).length))));
-    console.log("PASS: " + options.length + " actual outputs, preview, real loopback to stock command packets, live gradient editing, reset, persistence, silence, stop, and mobile layout.");
+    console.log("PASS: " + options.length + " audio sources, preview, real loopback to stock command packets, live gradient editing, reset, persistence, silence, stop, and mobile layout.");
   } finally { hardware?.stdin.end(); await browser.close(); testAudio?.kill(); }
 })().catch(e=>{console.error(e);process.exitCode=1;});

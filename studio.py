@@ -26,6 +26,20 @@ class LocalServer(ThreadingHTTPServer):
         super().server_bind()
 
 
+class StudioPage(SimpleHTTPRequestHandler):
+    def do_GET(self):
+        if sys.platform == "win32" and self.path.partition("?")[0] == "/studio-config.js":
+            content = b'const studioAudioApi = "http://127.0.0.1:8767/music/";'
+            self.send_response(200)
+            self.send_header("Content-Type", "text/javascript")
+            self.send_header("Content-Length", str(len(content)))
+            self.send_header("Cache-Control", "no-store")
+            self.end_headers()
+            self.wfile.write(content)
+            return
+        super().do_GET()
+
+
 def audio_worker():
     # Keep native audio imports and capture failures outside the web process.
     sys.path.insert(0, str(STUDIO))
@@ -43,11 +57,14 @@ def audio_worker():
 
 
 def serve():
-    handler = partial(SimpleHTTPRequestHandler, directory=str(STUDIO))
+    handler = partial(StudioPage, directory=str(STUDIO))
     context = mp.get_context("spawn")
     with LocalServer((HOST, WEB_PORT), handler) as server:
         server.timeout = POLL_SECONDS
         print(f"Candy Bong Studio: http://{HOST}:{WEB_PORT}/", flush=True)
+        if sys.platform != "win32":
+            server.serve_forever()
+            return
         worker = None
         retry_at = 0
         backoff = FIRST_RETRY_SECONDS
