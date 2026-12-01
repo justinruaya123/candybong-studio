@@ -170,7 +170,7 @@
   function controls() {
     toggle.disabled = !resumeDevice && !session && (!output.value || busy || Boolean(discovery));
     toggle.textContent = resumeDevice ? "Cancel resume" : session ? "Stop Music Sync" : stick.state === "Connected" ? "Start Music Sync" : "Preview Music Sync";
-    el("musicRefresh").disabled = el("musicInputs").disabled = Boolean(session || discovery || resumeDevice);
+    el("musicRefresh").disabled = Boolean(session || discovery || resumeDevice);
     output.disabled = Boolean(discovery);
   }
   async function post(route, body, signal) {
@@ -185,34 +185,17 @@
     const hint = el("musicSourceHint");
     hint.hidden = Boolean(output.value && output.value !== sharedAudio);
     hint.textContent = output.value === sharedAudio
-      ? "Start opens the browser’s screen-sharing picker. Choose the music tab and enable Share tab audio."
-      : studioAudioApi ? "Choose a playback output or audio input." :
-        "Show audio inputs lists microphones and virtual inputs. For a specific speaker or headset output, use Studio locally on Windows.";
+      ? "Choose the music tab or system audio in the browser’s sharing picker."
+      : "To capture a specific speaker or headset, run Studio locally on Windows.";
   }
-  async function listOutputs(requestAccess = false) {
+  async function listOutputs() {
     if (discovery || session) return;
     discovery = new AbortController();
     const previous = output.value;
-    const media = navigator.mediaDevices;
     el("musicRefresh").hidden = !studioAudioApi;
-    el("musicInputs").hidden = !(media?.enumerateDevices && media?.getUserMedia && window.AudioContext);
     controls();
-    let inputs = [], devices = [], message = "";
+    let devices = [], message = "";
     try {
-      if (media?.enumerateDevices) {
-        let permissionStream;
-        try {
-          if (requestAccess) {
-            status.textContent = "Allow audio input access to see device names.";
-            permissionStream = await media.getUserMedia({audio:true, video:false});
-          }
-          inputs = await media.enumerateDevices();
-        } catch (error) {
-          if (requestAccess) message = error.name === "NotAllowedError" ? "Audio input access was declined. Allow microphone access to list named inputs." : error.message;
-        } finally {
-          for (const track of permissionStream?.getTracks() || []) track.stop();
-        }
-      }
       if (studioAudioApi) {
         status.textContent = "Looking for Windows playback outputs…";
         const reply = await post("outputs", {}, AbortSignal.any([discovery.signal, AbortSignal.timeout(8000)]));
@@ -223,12 +206,19 @@
     } catch (error) {
       message = error.name === "TypeError" ? "Studio’s audio server is unavailable. Start it and refresh the outputs." : error.message;
     } finally {
-      const choices = [...devices.map(d => new Option(d.name + (d.default ? " (default)" : ""), d.id)), ...browserAudioSources(inputs)];
-      const prompt = new Option("Choose an audio source…", "");
+      const choices = devices.map(d => new Option(d.name + (d.default ? " (default)" : ""), d.id));
+      const prompt = new Option("Choose a playback output…", "");
       prompt.disabled = true;
       output.replaceChildren(prompt, ...choices);
-      output.value = choices.find(o => o.value === previous)?.value || devices.find(d => d.default)?.id || devices[0]?.id || "";
-      status.textContent = message || (choices.length ? "" : "Audio capture is unavailable in this browser.");
+      if (!studioAudioApi && window.AudioContext && navigator.mediaDevices?.getDisplayMedia) {
+        const sharing = document.createElement("optgroup");
+        sharing.label = "Browser sharing";
+        sharing.append(new Option("Share tab or system audio…", sharedAudio));
+        output.append(sharing);
+      }
+      output.value = previous && [...output.options].some(o => o.value === previous) ? previous :
+        devices.find(d => d.default)?.id || devices[0]?.id || "";
+      status.textContent = message || (studioAudioApi && !devices.length ? "No active playback outputs found." : "");
       discovery = null;
       sourceHint();
       controls();
@@ -436,9 +426,9 @@
       current.watchdog = setTimeout(() => { if (session === current) stop("The audio output stopped responding. Refresh the outputs and try again."); }, 8000);
     };
     try {
-      if (output.value === sharedAudio || output.value === microphoneAudio || output.value.startsWith(inputPrefix)) {
+      if (output.value === sharedAudio) {
         current.browserCapture = true;
-        await captureBrowserAudio(output.value, current.controller.signal, frame => acceptFrames(current, [frame]));
+        await captureBrowserAudio(current.controller.signal, frame => acceptFrames(current, [frame]));
         return;
       }
       watchdog();
@@ -470,7 +460,6 @@
     controls();
   };
   el("musicRefresh").onclick = () => listOutputs();
-  el("musicInputs").onclick = () => listOutputs(true);
   document.addEventListener("studio-pane", e => {
     if (e.detail === "music") { if (!session) void listOutputs(); }
     else stop();

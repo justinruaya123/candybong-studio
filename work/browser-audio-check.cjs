@@ -12,13 +12,7 @@ const {chromium} = require(process.env.PW_CORE);
     page.on("request", request => urls.push(request.url()));
     await page.addInitScript(() => {
       window.displayRequests = 0;
-      const getInput = navigator.mediaDevices.getUserMedia.bind(navigator.mediaDevices);
-      navigator.mediaDevices.getUserMedia = async constraints => {
-        window.inputConstraints = constraints;
-        const stream = await getInput(constraints);
-        window.inputTrack = stream.getAudioTracks()[0];
-        return stream;
-      };
+      navigator.mediaDevices.getUserMedia = () => { throw new Error("Unexpected audio input request"); };
       navigator.mediaDevices.getDisplayMedia = async () => {
         window.displayRequests++;
         if (window.denyCapture) throw new DOMException("Canceled", "NotAllowedError");
@@ -51,19 +45,10 @@ const {chromium} = require(process.env.PW_CORE);
     });
     assert.deepEqual(manifest, [192,512]);
     await page.click("[data-pane=music]");
-    await page.locator("#musicOutput option[value='browser:microphone']").waitFor({state:"attached"});
+    await page.getByLabel("Audio output", {exact:true}).waitFor();
     assert.equal(await page.inputValue("#musicOutput"), "");
     assert(await page.locator("#musicToggle").isDisabled());
-    await page.click("#musicInputs");
-    const namedInput = page.locator('#musicOutput option[value^="browser:input:"]').first();
-    await namedInput.waitFor({state:"attached"});
-    const selectedInput = await namedInput.getAttribute("value");
-    await page.waitForFunction(() => window.inputTrack?.readyState === "ended");
-    await page.selectOption("#musicOutput", selectedInput);
-    await page.click("#musicToggle");
-    await page.waitForFunction(() => document.querySelector("#musicLevel").value > 0);
-    assert.deepEqual(await page.evaluate(() => inputConstraints.audio.deviceId), {exact:selectedInput.slice("browser:input:".length)});
-    assert.equal(await page.evaluate(() => inputConstraints.video), false);
+    assert.equal(await page.locator('#musicOutput option[value^="browser:input:"], #musicOutput option[value="browser:microphone"]').count(),0);
     await page.selectOption("#musicOutput", "browser:share");
     assert.equal(await page.evaluate(() => displayRequests), 0);
     await page.click("#musicToggle");
@@ -77,15 +62,12 @@ const {chromium} = require(process.env.PW_CORE);
     await page.evaluate(async () => { await fixtureContext.close(); window.denyCapture = true; });
     await page.click("#musicToggle");
     await page.waitForFunction(() => document.querySelector("#musicStatus").textContent.includes("permission was declined"));
-    await page.selectOption("#musicOutput","browser:microphone");
-    await page.click("#musicToggle");
-    await page.waitForFunction(() => document.querySelector("#musicLevel").value > 0);
     await page.click("[data-pane=lighting]");
     await page.waitForFunction(() => !document.querySelector("#musicLevel").value);
     assert(!urls.some(url => url.includes(":8767/")));
     assert.deepEqual(errors, []);
     assert.equal(await page.evaluate(() => displayRequests), 2);
-    console.log("Passed named audio input selection without screen capture, explicit tab sharing, audio response, permission handling, and static-only requests.");
+    console.log("Passed playback-only picker, explicit tab sharing, audio response, permission handling, and static-only requests.");
   } finally {
     await browser.close();
   }

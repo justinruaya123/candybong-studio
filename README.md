@@ -9,10 +9,10 @@ Control a TWICE Candy Bong Infinity running stock firmware. Change colors and br
 ## Use the hosted app
 
 1. Open Studio in a Web Bluetooth browser such as Chrome on macOS or Windows. Turn on the stick and click **Pair lightstick**. The hosted site asks for its own pairing permission.
-2. Open **Music Sync**, click **Show audio inputs**, and allow microphone access to list your microphones and virtual audio inputs. Choose a device under **Audio source**, then click **Start Music Sync**. For music playing in a browser tab, choose **Share tab or system audio…** and enable **Share tab audio** in the sharing picker. To capture a specific speaker or headset output, use the local Windows launcher.
+2. In **Music Sync**, choose **Share tab or system audio…**, then start sync. Select your music tab and enable audio in the browser’s sharing picker. Some browsers also offer system playback. For a specific speaker or headset, use the local Windows launcher.
 3. To launch Studio in its own window, use the browser’s **Install app** action where available.
 
-The app offers audio sources based on browser capabilities. Browsers without Web Bluetooth can still preview Music Sync. [Web Bluetooth platform support](https://developer.chrome.com/docs/capabilities/bluetooth) · [Browser audio sharing](https://developer.chrome.com/docs/web-platform/screen-sharing-controls)
+The main branch contains the local launcher. GitHub Pages serves the standalone browser version from the gh branch. Browsers without Web Bluetooth can still preview Music Sync. [Browser branch](https://github.com/justinruaya123/candybong-studio/tree/gh) · [Browser audio sharing](https://developer.chrome.com/docs/web-platform/screen-sharing-controls)
 
 ## BLE credits
 
@@ -30,6 +30,6 @@ On the first run, uv sets up Python 3.12 and installs the locked dependencies. L
 
 1. Open [Studio on localhost](http://127.0.0.1:8765/) in Chrome or Edge.
 2. Turn on the lightstick, click **Pair lightstick**, and select **TWICE LightStick** or **TWICE Candybong**.
-3. For audio-reactive lighting, open **Music Sync** and select a source. The Windows launcher also lists individual playback devices, including speakers and headsets. Enable **Prioritize beats over fades** to skip intermediate updates when Bluetooth is busy.
+3. On Windows, open **Music Sync** and select your speaker or headset under **Audio output**. Studio captures playback from that device. On other platforms, choose shared playback if your browser offers it.
 
 Keep the launcher running while using Studio. It serves the controller on port 8765. On Windows it also starts and supervises the audio worker on port 8767.

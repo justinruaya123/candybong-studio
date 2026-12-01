@@ -1,0 +1,26 @@
+name: Test local Studio
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  local-launcher:
+    strategy:
+      matrix:
+        os: [ubuntu-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v7
+      - name: Verify browser-only local startup
+        run: |
+          uv sync --locked
+          uv run --no-sync studio.py &
+          trap 'kill $! || true' EXIT
+          curl --fail --silent --retry 15 --retry-connrefused http://127.0.0.1:8765/ | grep -q 'Candy Bong Studio'
+          curl --fail --silent http://127.0.0.1:8765/studio-config.js | grep -q 'studioAudioApi = null'
