@@ -11,7 +11,7 @@ from pathlib import Path
 
 STUDIO = Path(__file__).resolve().parent / "outputs" / "Candy Bong Studio"
 HOST = "127.0.0.1"
-WEB_PORT = 8765
+WEB_PORT = 8774 if sys.platform == "darwin" else 8765
 POLL_SECONDS = 0.25
 FIRST_RETRY_SECONDS = 1
 MAX_RETRY_SECONDS = 15
@@ -28,8 +28,9 @@ class LocalServer(ThreadingHTTPServer):
 
 class StudioPage(SimpleHTTPRequestHandler):
     def do_GET(self):
-        if sys.platform == "win32" and self.path.partition("?")[0] == "/studio-config.js":
-            content = b'const studioAudioApi = "http://127.0.0.1:8767/music/";'
+        if sys.platform in ("win32", "darwin") and self.path.partition("?")[0] == "/studio-config.js":
+            port = 8775 if sys.platform == "darwin" else 8767
+            content = f'const studioAudioApi = "http://127.0.0.1:{port}/music/";'.encode()
             self.send_response(200)
             self.send_header("Content-Type", "text/javascript")
             self.send_header("Content-Length", str(len(content)))
@@ -57,12 +58,15 @@ def audio_worker():
 
 
 def serve():
+    if sys.platform == "darwin":
+        from macos.capture import build_helper
+        build_helper()
     handler = partial(StudioPage, directory=str(STUDIO))
     context = mp.get_context("spawn")
     with LocalServer((HOST, WEB_PORT), handler) as server:
         server.timeout = POLL_SECONDS
         print(f"Candy Bong Studio: http://{HOST}:{WEB_PORT}/", flush=True)
-        if sys.platform != "win32":
+        if sys.platform not in ("win32", "darwin"):
             server.serve_forever()
             return
         worker = None

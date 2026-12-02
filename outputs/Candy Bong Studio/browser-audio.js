@@ -13,7 +13,7 @@ function browserEnvelope(context, analyser) {
   return () => {
     analyser.getFloatTimeDomainData(samples);
     analyser.getFloatFrequencyData(bins);
-    let sum = 0, power = 0, weightedTone = 0, flux = 0, weights = 0;
+    let sum = 0, peakMagnitude = 0, peakBin = first, flux = 0, weights = 0;
     for (const sample of samples) sum += sample * sample;
     for (let i = first; i <= last; i++) {
       const magnitude = 10 ** (bins[i] / 20);
@@ -22,8 +22,10 @@ function browserEnvelope(context, analyser) {
       flux += weight * Math.max(0, spectrum - previous[i]);
       weights += weight;
       previous[i] = spectrum;
-      power += magnitude * magnitude;
-      weightedTone += magnitude * magnitude * tonePositions[i];
+      if (magnitude > peakMagnitude) {
+        peakMagnitude = magnitude;
+        peakBin = i;
+      }
     }
     flux /= weights;
     const now = performance.now(), dt = Math.max(1, now - lastTime);
@@ -36,7 +38,7 @@ function browserEnvelope(context, analyser) {
     floor = smooth(floor, flux, 1000);
     energy = smooth(energy, level, level > energy ? 22 : 200);
     position = smooth(position, level, level > position ? 100 : 240);
-    if (level && power) tone = smooth(tone, clamp(weightedTone / power), 45);
+    if (level && peakMagnitude) tone = smooth(tone, clamp(tonePositions[peakBin]), 45);
     return {energy, position, tone, beat, level:energy * 0.65 + Math.exp(-(now - lastHit) / 240) * 0.35, capturedMs:Date.now()};
   };
 }

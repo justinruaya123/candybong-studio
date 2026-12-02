@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<plist version="1.0"><dict>
+<key>CFBundleIdentifier</key><string>com.candybongstudio.playback</string>
+<key>CFBundleName</key><string>Candy Bong Studio</string>
+<key>NSAudioCaptureUsageDescription</key><string>Music Sync uses Mac playback audio to match your lightstick to the music.</string>
+</dict></plist>

@@ -17,10 +17,15 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: astral-sh/setup-uv@v7
-      - name: Verify browser-only local startup
+      - name: Verify local Music Sync configuration
         run: |
           uv sync --locked
           uv run --no-sync studio.py &
           trap 'kill $! || true' EXIT
+          if [[ "$RUNNER_OS" == "macOS" ]]; then
+            curl --fail --silent --retry 15 --retry-connrefused http://127.0.0.1:8774/studio-config.js | grep -q '8775/music/'
+            curl --fail --silent --retry 15 --retry-connrefused -H 'Origin: http://127.0.0.1:8774' -H 'Content-Type: application/json' -d '{}' http://127.0.0.1:8775/music/outputs | grep -q 'mac-playback'
+            exit 0
+          fi
           curl --fail --silent --retry 15 --retry-connrefused http://127.0.0.1:8765/ | grep -q 'Candy Bong Studio'
           curl --fail --silent http://127.0.0.1:8765/studio-config.js | grep -q 'studioAudioApi = null'

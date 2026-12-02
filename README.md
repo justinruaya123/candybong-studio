@@ -28,8 +28,9 @@ uv run studio.py
 
 On the first run, uv sets up Python 3.12 and installs the locked dependencies. Later runs reuse the environment.
 
-1. Open [Studio on localhost](http://127.0.0.1:8765/) in Chrome or Edge.
-2. Turn on the lightstick, click **Pair lightstick**, and select **TWICE LightStick** or **TWICE Candybong**.
-3. On Windows, open **Music Sync** and select your speaker or headset under **Audio output**. Studio captures playback from that device. On other platforms, choose shared playback if your browser offers it.
+1. On macOS 14.2 or newer, open [Mac Music Sync](http://127.0.0.1:8774/#music). The launcher builds its Core Audio helper with the Xcode Command Line Tools. Select **Mac playback audio** and click **Preview Music Sync** or **Start Music Sync**. Allow system audio recording when macOS asks.
+2. On Windows or Linux, open [Studio on localhost](http://127.0.0.1:8765/) in Chrome or Edge.
+3. Turn on the lightstick, click **Pair lightstick**, and select **TWICE LightStick** or **TWICE Candybong**.
+4. On Windows, open **Music Sync** and select your speaker or headset under **Audio output**. Studio captures playback from that device. On Linux, choose shared playback if your browser offers it.
 
-Keep the launcher running while using Studio. It serves the controller on port 8765. On Windows it also starts and supervises the audio worker on port 8767.
+Keep the launcher running while using Studio. On macOS the controller uses port 8774 and the playback worker uses 8775. On Windows and Linux the controller uses 8765, with a Windows playback worker on 8767.
