@@ -24,10 +24,10 @@ function musicSolid(rgb, level) {
 function musicSensitivity(value, center, percent) {
   return Math.min(1, Math.max(0, value + (percent / 100 - 1) * (value - center)));
 }
-function musicBrightness(energy, signalLevel, pulse, settings, center = 0.5) {
+function musicBrightness(source, signalLevel, pulse, settings, center = 0.5) {
   const audible = Math.min(1, signalLevel / 0.09);
   const response = settings.loudness / 100;
-  const wash = 0.45 * (1 - response) + musicSensitivity(energy, center, settings.brightnessSensitivity) * response;
+  const wash = 0.45 * (1 - response) + musicSensitivity(source, center, settings.brightnessSensitivity) * response;
   return settings.ceiling / 100 * audible * (wash + (1 - wash) * pulse * settings.strength / 100);
 }
 function medianBeat(values) {

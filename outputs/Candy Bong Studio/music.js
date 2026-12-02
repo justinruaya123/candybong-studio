@@ -20,7 +20,7 @@
     ["transition", "Color and brightness fade", 0, 400, " ms"],
     ["sharpness", "Pulse sharpness", 0, 100, "%"],
     ["strength", "Beat strength", 0, 100, "%"],
-    ["loudness", "Loudness response", 0, 100, "%"],
+    ["loudness", "Brightness response", 0, 100, "%"],
     ["brightnessSensitivity", "Brightness sensitivity", 50, 400, "%"],
     ["colorSensitivity", "Color sensitivity", 50, 400, "%"],
     ["rate", "Refresh speed", 5, 57, " Hz"],
@@ -197,7 +197,7 @@
     let devices = [], message = "";
     try {
       if (studioAudioApi) {
-        status.textContent = "Looking for Windows playback outputs…";
+        status.textContent = "Looking for playback outputs…";
         const reply = await post("outputs", {}, AbortSignal.any([discovery.signal, AbortSignal.timeout(8000)]));
         if (reply.status === 409) throw new Error("Music Sync is open in another tab. Stop it there, then refresh.");
         if (!reply.ok) throw new Error("Start the Music Sync server, then refresh the outputs.");
@@ -298,18 +298,22 @@
     if (audible)
       current.cueTimer = schedule(priority ? Math.min(interval, untilBeat) :
         next === null ? interval : Math.max(interval, Math.min(2 * interval, next - now)));
-    const source = settings.colorSource === "tone" ? "tone" : "position";
-    const sourceValue = source === "tone" ? (state.tone ?? 0.5) : musicMeter(state.position, settings.gain);
-    const center = source === "tone" ? current.centers.tone : musicMeter(current.centers.position, settings.gain);
-    const position = musicSensitivity(sourceValue, center, settings.colorSensitivity);
+    const colorFromPitch = settings.colorSource === "tone";
+    const pitch = state.tone ?? 0.5;
+    const position = musicSensitivity(
+      colorFromPitch ? pitch : musicMeter(state.position, settings.gain),
+      colorFromPitch ? current.centers.tone : musicMeter(current.centers.position, settings.gain),
+      settings.colorSensitivity);
     const target = gradientAt(position);
-    const targetLevel = target.brightness / 100 * musicBrightness(energy, signal, pulse, settings,
-      musicMeter(current.centers.energy, settings.gain));
+    const brightnessSource = colorFromPitch ? energy : pitch;
+    const brightnessCenter = colorFromPitch ? musicMeter(current.centers.energy, settings.gain) : current.centers.tone;
+    const brightnessAtPulse = p => target.brightness / 100 *
+      musicBrightness(brightnessSource, signal, p, settings, brightnessCenter);
+    const targetLevel = brightnessAtPulse(pulse);
     const fade = (previous, value) => musicTransition(previous, value, elapsed, settings.transition);
     const rgb = target.rgb.map((v, i) => fade(current.rgb?.[i] ?? v, v));
     // Let the attack land on its cue. Color and the decay still follow the chosen fade.
-    const wash = beat ? target.brightness / 100 * musicBrightness(energy, signal, 0, settings,
-      musicMeter(current.centers.energy, settings.gain)) : targetLevel;
+    const wash = beat ? brightnessAtPulse(0) : targetLevel;
     const faded = fade(current.level ?? 0, targetLevel);
     const attackLevel = beat ? Math.min(targetLevel, (current.level ?? 0) + (targetLevel - wash)) : 0;
     const level = settings.gain === 0 ? 0 : Math.min(settings.ceiling / 100, Math.max(faded, attackLevel));
@@ -431,8 +435,9 @@
         await captureBrowserAudio(current.controller.signal, frame => acceptFrames(current, [frame]));
         return;
       }
-      watchdog();
+      if (output.value !== "mac-playback") watchdog();
       const reply = await post("stream", {id:output.value, stickName:current.hardware ? stick.device.name : undefined}, current.controller.signal);
+      if (reply.status === 503 && output.value === "mac-playback") throw new Error("Mac playback is unavailable. Check System Audio Recording Only permission and try again.");
       if (!reply.ok) throw new Error(reply.status === 409 ? "Audio is in use by another Music Sync session." : "Could not open this audio output. Refresh and select it again.");
       const reader = reply.body.pipeThrough(new TextDecoderStream()).getReader();
       let buffer = "";

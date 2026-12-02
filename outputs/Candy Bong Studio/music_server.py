@@ -13,12 +13,13 @@ from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
 import numpy as np
-import pyaudiowpatch as pa
+if sys.platform == "win32":
+    import pyaudiowpatch as pa
 
 
-PORT = 8767
+PORT = 8775 if sys.platform == "darwin" else 8767
 STUDIO = Path(__file__).resolve().parent
-ORIGINS = {f"http://{host}:{port}" for host in ("127.0.0.1", "localhost") for port in (8765, PORT)}
+ORIGINS = {f"http://{host}:{port}" for host in ("127.0.0.1", "localhost") for port in ((8774, PORT) if sys.platform == "darwin" else (8765, PORT))}
 # Random color blink at speed zero takes seven 82-tick RTC periods per color.
 FRAME_PERIOD = 7 * 82 / 32768
 MIN_PULSE_INTERVAL = 0.36
@@ -68,7 +69,7 @@ def fast_link(name):
 
 
 class ConcertEnvelope:
-    """Track attacks, loudness and the bass-to-treble balance of each audio block."""
+    """Track attacks, loudness and the dominant pitch of each audio block."""
 
     def __init__(self, rate, frames, hop=None):
         self.hop_seconds = (hop or frames) / rate
@@ -103,9 +104,9 @@ class ConcertEnvelope:
             spectrum = np.abs(np.fft.rfft(samples * self.window[:, None], axis=0)).mean(axis=1)
             magnitudes = spectrum[self.band]
             if rms > 10 ** (TONE_GATE_DB / 20):
-                power = magnitudes ** 2
-                if power.sum() > 0:
-                    tone = np.clip(np.average(self.tone_positions, weights=power), 0, 1)
+                peak = int(np.argmax(magnitudes))
+                if magnitudes[peak] > 0:
+                    tone = np.clip(self.tone_positions[peak], 0, 1)
                     self.tone += (tone - self.tone) * (1 - math.exp(-dt / TONE_RESPONSE_SECONDS))
             spectrum = np.log1p(magnitudes)
             flux = float(np.average(np.maximum(0, spectrum - self.previous), weights=self.weights))
@@ -183,6 +184,20 @@ class StudioHandler(SimpleHTTPRequestHandler):
         if not self.capture_lock.acquire(blocking=False):
             return self.send_error(409, "Music Sync is already using an audio output")
         try:
+            if sys.platform == "darwin":
+                if self.path == "/music/outputs":
+                    body = b'[{"id":"mac-playback","name":"Mac playback audio","default":true}]'
+                    self.send_response(200)
+                    self.send_header("Content-Type", "application/json")
+                    self.send_header("Content-Length", str(len(body)))
+                    self.end_headers()
+                    self.wfile.write(body)
+                elif request.get("id") == "mac-playback":
+                    from macos.capture import stream_playback
+                    stream_playback(self, ConcertEnvelope)
+                else:
+                    self.send_error(404, "Unknown Mac audio source")
+                return
             with pa.PyAudio() as audio:
                 devices = outputs(audio)
                 if self.path == "/music/outputs":
